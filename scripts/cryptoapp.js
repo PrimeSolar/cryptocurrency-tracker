@@ -16,7 +16,12 @@
  * - Has a dark mode theme toggle that persists user preferences using local storage.
  * - Fetches and displays the latest cryptocurrency news articles with links.
  * - Automatically refreshes cryptocurrency prices and news articles at specified intervals.
- * - Language selector that updates the user interface.
+ * - Language selector with dynamic localization that updates the user interface,
+ *   including the application name, navigation, and UI components.
+ *   Cryptocurrency Tracker supports English, Spanish, French, Portuguese, Serbian, and Arabic,
+ *   making it inclusive and accessible. User language preference is persisted
+ *   in local storage for a consistent experience across sessions. The application implements
+ *   professional internationalization best practices enabling global accessibility.
  *
  * Copyright © Vladislav Kazantsev
  * All rights reserved.
@@ -36,15 +41,21 @@ const modal = document.getElementById("price-alert-modal");
 const closeButton = document.querySelector(".close-button");
 const setCryptocurrencyPriceAlertButton =
   document.getElementById("set-alert-button");
-let currentCoinId = null;
-const toggleThemeButton = document.getElementById("toggle-theme");
+const themeButton = document.getElementById("theme-button");
 const loadingSpinner = document.getElementById("loading-spinner");
+let currentCoinId = null;
 const errorMessage = document.createElement("div");
 errorMessage.className = "error-message";
 cryptoDataContainer.appendChild(errorMessage);
 
+/**
+ * The script includes detailed commentaries
+ * to support stakeholders with varying levels of JS (JavaScript) knowledge,
+ * to show intentional logic decisions,
+ * and to improve maintainability.
+ */
 let darkMode = JSON.parse(localStorage.getItem("darkMode")) || false;
-const favorites = JSON.parse(localStorage.getItem("favorites")) || [];
+let favorites = JSON.parse(localStorage.getItem("favorites")) || [];
 let latestCryptoData = [];
 
 /** Debounce function to limit the rate of function calls. */
@@ -64,7 +75,7 @@ async function fetchCryptoPrices() {
 
   try {
     const response = await fetch(
-      "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=120&page=1&sparkline=false"
+      "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=1&sparkline=false"
     );
     if (!response.ok) throw new Error("Failed to fetch data from the server.");
 
@@ -112,22 +123,27 @@ function populateCryptoData(data) {
 
     /** Create cards for each currency. */
     card.innerHTML = `
+    <div class="market-cap-rank"
+      title="${coin.name} ${langTranslations.labels.marketCapRank}">${Number(
+      coin.market_cap_rank || 0
+    ).toLocaleString()}</div>
       <h2 class="coin-title" data-coin-name="${coin.name}">${
       coin.name
     }<br />(${coin.symbol.toUpperCase()})</h2>
+    <img src="${coin.image}" alt="${coin.name} Logo" loading="lazy"/>
     <p class="current-price" data-price="${coin.current_price}">
       ${langTranslations.labels.price}: ${Number(coin.current_price).toFixed(2)}
       USD ${arrowBadge}
-    </p>
-    <p class="market-cap">
-      ${langTranslations.labels.marketCap}: ${Number(
-      coin.market_cap || 0
-    ).toLocaleString()} USD
     </p>
     <p class="price-change">
       ${langTranslations.labels.change}: ${Number(
       coin.price_change_percentage_24h || 0
     ).toFixed(2)}%
+    </p>
+    <p class="market-cap">
+      ${langTranslations.labels.marketCap}: ${Number(
+      coin.market_cap || 0
+    ).toLocaleString()} USD
     </p>
     <button
       type="button"
@@ -228,13 +244,13 @@ const debouncedSearch = debounce(() => {
 
 /** Apply the theme on page load. */
 document.body.classList.toggle("dark-mode", darkMode);
-toggleThemeButton.innerHTML = `<i class="fas fa-adjust"></i> ${
+themeButton.innerHTML = `<i class="fas fa-adjust"></i> ${
   darkMode ? "Dark Theme" : "Light Theme"
 }`;
 
 /** Event listeners. */
 searchInput.addEventListener("input", debouncedSearch);
-toggleThemeButton.addEventListener("click", () => {
+themeButton.addEventListener("click", () => {
   darkMode = !darkMode;
   document.body.classList.toggle("dark-mode", darkMode);
   localStorage.setItem("darkMode", JSON.stringify(darkMode));
@@ -243,7 +259,7 @@ toggleThemeButton.addEventListener("click", () => {
   const currentLanguage = document.getElementById("language-select").value;
 
   /** Update theme button text based on language and current mode. */
-  toggleThemeButton.innerHTML = `<i class="fas fa-adjust"></i> ${
+  themeButton.innerHTML = `<i class="fas fa-adjust"></i> ${
     darkMode
       ? translations[currentLanguage].controls.darkTheme
       : translations[currentLanguage].controls.lightTheme
@@ -375,7 +391,7 @@ function checkPriceAlerts() {
   localStorage.setItem("priceAlerts", JSON.stringify(alerts));
 }
 
-const newsSectionContainer = document.createElement("div");
+const newsSectionContainer = document.createElement("section");
 newsSectionContainer.id = "news-section";
 
 const newsHeading = document.createElement("h2");
@@ -391,22 +407,62 @@ document.body.appendChild(newsSectionContainer);
 
 async function fetchCryptoNews() {
   try {
-    const response = await fetch("https://cointelegraph.com/rss");
-    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+    const rssUrl = "https://cointelegraph.com/rss";
+    const callbackName = `newsRSS2JSONCallback${Date.now()}${Math.random()
+      .toString(36)
+      .slice(2)}`;
 
-    const text = await response.text();
-    const parser = new DOMParser();
-    const xmlDoc = parser.parseFromString(text, "text/xml");
-    const items = xmlDoc.getElementsByTagName("item");
+    const data = await new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      const timeoutId = setTimeout(
+        () => finish(new Error("RSS timed out")),
+        15000
+      );
 
-    const articles = Array.from(items)
-      .slice(0, 30)
-      .map((item) => ({
-        title: item.getElementsByTagName("title")[0].textContent,
-        description: item.getElementsByTagName("description")[0].textContent,
-        url: item.getElementsByTagName("link")[0].textContent,
-        publishedAt: item.getElementsByTagName("pubDate")[0].textContent,
-      }));
+      function finish(error, result) {
+        clearTimeout(timeoutId);
+        delete window[callbackName];
+        script.remove();
+
+        if (error) reject(error);
+        else resolve(result);
+      }
+
+      window[callbackName] = (result) => {
+        if (result.status !== "ok") {
+          finish(new Error(result.message || "Error receiving RSS"));
+        } else {
+          finish(null, result);
+        }
+      };
+
+      script.onerror = () => finish(new Error("Failed to load RSS"));
+      script.src =
+        `https://api.rss2json.com/v1/api.json` +
+        `?rss_url=${encodeURIComponent(rssUrl)}` +
+        `&callback=${callbackName}`;
+
+      document.head.appendChild(script);
+    });
+
+    if (data.status !== "ok") {
+      throw new Error("Failed to parse RSS feed");
+    }
+
+    const articles = data.items.map((item) => {
+      const image = extractImageUrl(item);
+      const cleanDescription = extractPlainText(item.description).trim();
+
+      return {
+        url: item.link,
+        image: image,
+        title: item.title,
+        categories: item.categories || [],
+        description: cleanDescription,
+        author: item.author || "Cointelegraph",
+        publishedAt: item.pubDate,
+      };
+    });
 
     displayNewsArticles(articles);
   } catch (error) {
@@ -416,6 +472,28 @@ async function fetchCryptoNews() {
   }
 }
 
+function extractImageUrl(item) {
+  if (item.enclosure && item.enclosure.link) {
+    return item.enclosure.link;
+  }
+  return null;
+}
+
+function extractPlainText(html) {
+  if (!html) return "";
+  const parser = new DOMParser();
+  const parsedHTML = parser.parseFromString(html, "text/html");
+  return parsedHTML.body.textContent || "";
+}
+
+// function getReadingTime(text) {
+//   const wordsPerMinute = 217;
+//   const words = text.trim().split(/\s+/).length;
+//   return words < wordsPerMinute
+//     ? "< 1 min"
+//     : `${Math.floor(words / wordsPerMinute)} min`;
+// }
+
 function displayNewsArticles(articles) {
   const articlesContainer = document.getElementById("news-articles");
   articlesContainer.innerHTML = "";
@@ -423,13 +501,53 @@ function displayNewsArticles(articles) {
   articles.forEach((article) => {
     const articleElement = document.createElement("div");
     articleElement.className = "news-article";
+
+    const imageHtml = article.image
+      ? `<img
+           src="${article.image}"
+           alt="${article.title}"
+           loading="lazy"
+           onerror="this.style.display='none'
+         "/>`
+      : "";
+
+    const categoriesHtml =
+      article.categories.length > 0
+        ? `<div class="news-categories">${article.categories
+            .map((cat) => `<span class="category-tag">${cat}</span>`)
+            .join("")}</div>`
+        : "";
+
+    // const readingTime = getReadingTime(article.description);
+    const publishDate = new Date(article.publishedAt);
+    const formattedDate = publishDate.toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+    // const truncatedDescription =
+    //   article.description.length > 50
+    //     ? article.description.slice(0, 50) + "..."
+    //     : article.description;
+
     articleElement.innerHTML = `
-      <h3><a href="${article.url}" target="_blank">${article.title}</a></h3>
-      <p>${article.description}</p>
-      <p><small>Published on: ${new Date(
-        article.publishedAt
-      ).toLocaleDateString()}</small></p>
+      <a href="${article.url}" target="_blank" class="news-link">
+        ${imageHtml}
+        <div class="news-content">
+          <h3 class="news-title">${article.title}</h3>
+          ${categoriesHtml}
+          <p class="news-description"">${article.description}</p>
+          <div class="news-details">
+            <p class="news-author">Author: ${article.author}</p>
+            <p class="news-date">Published: ${formattedDate}</p>
+          </div>
+        </div>
+      </a>
     `;
+
     articlesContainer.appendChild(articleElement);
   });
 }
