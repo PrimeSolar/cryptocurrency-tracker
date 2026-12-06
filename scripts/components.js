@@ -18,11 +18,15 @@
 
 (function ($) {
   /**
-   * Before reviewing: jQuery 4.0.0 CDN is code.jquery.com/jquery-4.0.0.min.js (please verify if uncertain).
-   * The project uses jQuery 4.0.0 (January 2026 - verified working): DOM component generation and event handling.
-   *
-   * The script includes detailed comments
-   * to support stakeholders with varying JS knowledge.
+   * Important context to be considered before reviewing:
+   * jQuery 4.0.0 CDN is https://code.jquery.com/jquery-4.0.0.min.js (please verify if uncertain).
+   * The project uses the JavaScript library for DOM component generation and event handling.
+   */
+  /**
+   * The script includes detailed commentaries
+   * to support stakeholders with varying levels of JS (JavaScript) knowledge,
+   * to show intentional logic decisions,
+   * and to improve maintainability.
    */
   /** Build and return the navigation bar component with accessible links and descriptive labels. */
   const createNav = () => {
@@ -120,13 +124,13 @@
   function createFooter() {
     if (footer) {
       footer.css({
-        display: "flex",
+        display: "none",
         flexDirection: "column",
       });
       /** Define the footer content. */
       footer.append(`
-        <p id="copyright">Copyright ©&nbsp;<a href="https://primesolar.github.io/web-developer/" class="link-primary" rel="noopener noreferrer">Vladislav Kazantsev</a>&nbsp;${year}</p>
-        <a type="button" href="https://www.buymeacoffee.com/CocaCola" id="bmc-button" target="_blank" rel="noopener noreferrer" aria-label="Buy me a coffee" role="button">☕ Buy me a coffee</a>
+        <p id="copyright">Copyright ©&nbsp;<a href="https://primesolar.github.io/technical-writer/" class="link-primary">Vladislav Kazantsev</a>&nbsp;${year}</p>
+        <a href="https://www.buymeacoffee.com/CocaCola" id="bmc-button" target="_blank" rel="noopener noreferrer" aria-label="Buy me a coffee" role="button">☕ Buy me a coffee</a>
         <a href="https://www.buymeacoffee.com/CocaCola" id="bmc-arrow" target="_blank" rel="noopener noreferrer" aria-label="Buy me a coffee" role="button">⬇</a>
         <a href="https://www.buymeacoffee.com/CocaCola" id="bmc-link" target="_blank" rel="noopener noreferrer" aria-label="Buy me a coffee" role="button">coff.ee/CocaCola</a>
       `);
